@@ -1,0 +1,681 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>Auro IQ · Customer Feedback Intelligence</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="{% static 'css/dashboard.css' %}" rel="stylesheet">
+</head>
+<body>
+  <header class="app-header border-bottom bg-white sticky-top">
+    <div class="container-xxl px-4">
+      <div class="d-flex align-items-center justify-content-between py-2_5 gap-3">
+        <div class="d-flex align-items-center gap-3">
+          <a class="brand-lockup text-decoration-none d-flex align-items-center gap-2_5" href="/">
+            <span class="brand-mark" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3l8 16H4L12 3z"/>
+                <path d="M8.5 14h7"/>
+              </svg>
+            </span>
+            <span class="d-flex flex-column lh-sm">
+              <span class="brand-name">Auro IQ</span>
+              <span class="brand-subtitle d-none d-sm-inline">Customer Feedback Intelligence</span>
+            </span>
+          </a>
+
+          {% if stats.model_metadata.held_out_test_metrics %}
+          <span class="header-divider d-none d-md-inline-block"></span>
+          <div class="model-status-chip d-none d-md-inline-flex align-items-center gap-2">
+            <span class="status-dot-live"></span>
+            <span>LSTM Ready</span>
+            <span class="text-muted">·</span>
+            <span class="tabular-nums fw-semibold text-dark">
+              Acc {{ stats.model_metadata.held_out_test_metrics.accuracy|floatformat:3 }}
+            </span>
+            <span class="text-muted">·</span>
+            <span>GenAI: <strong class="text-dark">{{ genai_engine }}</strong></span>
+          </div>
+          {% endif %}
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+          <a href="/api/stats/" target="_blank" class="btn btn-outline-slate btn-sm d-inline-flex align-items-center gap-1_5">
+            <i class="bi bi-code-slash"></i>
+            <span>API Schema</span>
+          </a>
+          <a href="{% url 'export_csv' %}" class="btn btn-slate-primary btn-sm d-inline-flex align-items-center gap-1_5">
+            <i class="bi bi-download"></i>
+            <span>Export CSV</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container-xxl px-4 py-4">
+    <!-- Page Title Strip -->
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
+      <div>
+        <h1 class="page-title mb-1">Sentiment Analytics Overview</h1>
+        <p class="page-subtitle mb-0">
+          Classify incoming customer feedback, monitor sentiment distribution, and audit historical predictions stored in SQL.
+        </p>
+      </div>
+      <div class="text-end small text-secondary d-none d-sm-block">
+        <span>Inference Engine: <strong class="text-dark">TensorFlow / Keras</strong></span>
+      </div>
+    </div>
+
+    <!-- Executive KPI Strip -->
+    <section class="row g-3 mb-4" aria-label="Key metrics">
+      <div class="col-12 col-sm-6 col-xl-3">
+        <div class="surface-card kpi-card h-100">
+          <div class="d-flex justify-content-between align-items-start mb-2">
+            <span class="kpi-label">Total Analyzed</span>
+            <span class="kpi-glyph text-slate"><i class="bi bi-layers"></i></span>
+          </div>
+          <div class="kpi-value tabular-nums" id="kpiTotal">{{ stats.total_reviews }}</div>
+          <div class="kpi-meta mt-2">
+            Mean Confidence <strong class="text-dark tabular-nums" id="kpiAvgConf">{{ stats.avg_confidence_pct }}%</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-sm-6 col-xl-3">
+        <div class="surface-card kpi-card kpi-accent-positive h-100">
+          <div class="d-flex justify-content-between align-items-start mb-2">
+            <span class="kpi-label">Positive Sentiment</span>
+            <span class="kpi-glyph text-emerald"><i class="bi bi-arrow-up-right"></i></span>
+          </div>
+          <div class="d-flex align-items-baseline gap-2">
+            <div class="kpi-value tabular-nums text-emerald" id="kpiPositive">{{ stats.counts.Positive }}</div>
+            <span class="kpi-share tabular-nums" id="kpiPositivePct">{{ stats.percentages.Positive }}%</span>
+          </div>
+          <div class="kpi-bar-track mt-2">
+            <div class="kpi-bar-fill bg-emerald" id="kpiPositiveBar" style="width: {{ stats.percentages.Positive }}%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-sm-6 col-xl-3">
+        <div class="surface-card kpi-card kpi-accent-neutral h-100">
+          <div class="d-flex justify-content-between align-items-start mb-2">
+            <span class="kpi-label">Neutral Sentiment</span>
+            <span class="kpi-glyph text-amber"><i class="bi bi-dash-lg"></i></span>
+          </div>
+          <div class="d-flex align-items-baseline gap-2">
+            <div class="kpi-value tabular-nums text-amber" id="kpiNeutral">{{ stats.counts.Neutral }}</div>
+            <span class="kpi-share tabular-nums" id="kpiNeutralPct">{{ stats.percentages.Neutral }}%</span>
+          </div>
+          <div class="kpi-bar-track mt-2">
+            <div class="kpi-bar-fill bg-amber" id="kpiNeutralBar" style="width: {{ stats.percentages.Neutral }}%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-sm-6 col-xl-3">
+        <div class="surface-card kpi-card kpi-accent-negative h-100">
+          <div class="d-flex justify-content-between align-items-start mb-2">
+            <span class="kpi-label">Negative Sentiment</span>
+            <span class="kpi-glyph text-rose"><i class="bi bi-arrow-down-right"></i></span>
+          </div>
+          <div class="d-flex align-items-baseline gap-2">
+            <div class="kpi-value tabular-nums text-rose" id="kpiNegative">{{ stats.counts.Negative }}</div>
+            <span class="kpi-share tabular-nums" id="kpiNegativePct">{{ stats.percentages.Negative }}%</span>
+          </div>
+          <div class="kpi-bar-track mt-2">
+            <div class="kpi-bar-fill bg-rose" id="kpiNegativeBar" style="width: {{ stats.percentages.Negative }}%"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Primary Workbench + Model Governance -->
+    <section class="row g-4 mb-4">
+      <div class="col-12 col-lg-7">
+        <div class="surface-card h-100 d-flex flex-column">
+          <div class="panel-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+              <h2 class="panel-title mb-0">Classification Workbench</h2>
+              <p class="panel-caption mb-0">Analyze individual feedback or ingest a batch CSV dataset</p>
+            </div>
+            <ul class="nav segmented-tabs" id="analysisTabs" role="tablist">
+              <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="single-tab" data-bs-toggle="pill" data-bs-target="#singlePane" type="button" role="tab">
+                  Single Review
+                </button>
+              </li>
+              <li class="nav-item" role="presentation">
+                <button class="nav-link" id="csv-tab" data-bs-toggle="pill" data-bs-target="#csvPane" type="button" role="tab">
+                  Batch CSV
+                </button>
+              </li>
+            </ul>
+          </div>
+
+          <div class="panel-body flex-grow-1">
+            <div class="tab-content">
+              <!-- Single Review Form -->
+              <div class="tab-pane fade show active" id="singlePane" role="tabpanel">
+                <form id="singleReviewForm" novalidate>
+                  {% csrf_token %}
+                  <div class="d-flex justify-content-between align-items-center mb-1_5">
+                    <label for="reviewInput" class="form-label small fw-semibold text-dark mb-0">Customer Feedback Text</label>
+                    <span class="shortcut-hint d-none d-sm-inline">Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd> to run</span>
+                  </div>
+                  <textarea
+                    id="reviewInput"
+                    class="form-control enterprise-textarea mb-2"
+                    rows="4"
+                    placeholder="Enter or paste customer review text for sentiment classification..."
+                  ></textarea>
+                  <div id="singleErrorAlert" class="alert alert-danger py-2 px-3 small d-none mb-2" role="alert"></div>
+
+                  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2">
+                    <div class="d-flex flex-wrap align-items-center gap-1_5">
+                      <span class="small text-secondary me-1">Load sample:</span>
+                      <button type="button" class="btn btn-sample sample-btn" data-text="Absolutely fantastic product! Fast shipping and customer support resolved my question in minutes.">Positive</button>
+                      <button type="button" class="btn btn-sample sample-btn" data-text="The product works fine as described, nothing extraordinary but acceptable for the price.">Neutral</button>
+                      <button type="button" class="btn btn-sample sample-btn" data-text="Terrible experience. The item arrived defective and support ignored my refund emails.">Negative</button>
+                    </div>
+                    <button type="submit" id="analyzeBtn" class="btn btn-slate-primary px-4">
+                      <span class="spinner-border spinner-border-sm d-none me-1" id="analyzeSpinner"></span>
+                      <span>Run Classification</span>
+                    </button>
+                  </div>
+                </form>
+
+                <!-- Prediction Result Panel -->
+                <div id="predictionResultBox" class="result-panel mt-4 d-none">
+                  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pb-3 border-bottom">
+                    <div class="d-flex align-items-center gap-2">
+                      <span class="small text-uppercase fw-semibold text-secondary letter-wide">Predicted Class</span>
+                      <span id="resultBadge" class="status-pill"></span>
+                    </div>
+                    <div class="small text-secondary">
+                      Confidence Score: <strong id="resultConfidence" class="text-dark fs-6 tabular-nums ms-1"></strong>
+                    </div>
+                  </div>
+                  <div class="row g-3 pt-3">
+                    <div class="col-12 col-sm-4">
+                      <div class="d-flex justify-content-between small mb-1">
+                        <span class="text-secondary">Positive</span>
+                        <span id="probPosVal" class="fw-semibold tabular-nums">0%</span>
+                      </div>
+                      <div class="kpi-bar-track"><div id="probPosBar" class="kpi-bar-fill bg-emerald"></div></div>
+                    </div>
+                    <div class="col-12 col-sm-4">
+                      <div class="d-flex justify-content-between small mb-1">
+                        <span class="text-secondary">Neutral</span>
+                        <span id="probNeuVal" class="fw-semibold tabular-nums">0%</span>
+                      </div>
+                      <div class="kpi-bar-track"><div id="probNeuBar" class="kpi-bar-fill bg-amber"></div></div>
+                    </div>
+                    <div class="col-12 col-sm-4">
+                      <div class="d-flex justify-content-between small mb-1">
+                        <span class="text-secondary">Negative</span>
+                        <span id="probNegVal" class="fw-semibold tabular-nums">0%</span>
+                      </div>
+                      <div class="kpi-bar-track"><div id="probNegBar" class="kpi-bar-fill bg-rose"></div></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Batch CSV Upload -->
+              <div class="tab-pane fade" id="csvPane" role="tabpanel">
+                <form id="csvUploadForm">
+                  {% csrf_token %}
+                  <label for="csvFileInput" class="form-label small fw-semibold text-dark">Upload Feedback CSV</label>
+                  <div id="csvDropzone" class="csv-dropzone mb-3">
+                    <input class="csv-file-input" type="file" id="csvFileInput" accept=".csv" required>
+                    <div class="text-center py-4 px-3">
+                      <div class="dropzone-icon mb-2"><i class="bi bi-file-earmark-spreadsheet"></i></div>
+                      <div class="fw-semibold text-dark small mb-1" id="csvDropzoneTitle">
+                        Drop a CSV file here, or click to browse
+                      </div>
+                      <div class="text-secondary" style="font-size: 0.78rem;" id="csvDropzoneMeta">
+                        Auto-detects columns named <code>review_text</code>, <code>review</code>, <code>feedback</code>, <code>text</code>, or <code>comment</code>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div id="csvErrorAlert" class="alert alert-danger py-2 px-3 small d-none mb-3"></div>
+                  <div id="csvSuccessAlert" class="alert alert-success py-2 px-3 small d-none mb-3"></div>
+
+                  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <span class="small text-secondary">Empty or blank rows are skipped automatically.</span>
+                    <button type="submit" id="csvSubmitBtn" class="btn btn-slate-primary px-4">
+                      <span class="spinner-border spinner-border-sm d-none me-1" id="csvSpinner"></span>
+                      <span>Classify &amp; Persist Batch</span>
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Model Diagnostics & API Panel -->
+      <div class="col-12 col-lg-5">
+        <div class="surface-card h-100 d-flex flex-column">
+          <div class="panel-header d-flex justify-content-between align-items-center gap-2">
+            <div>
+              <h2 class="panel-title mb-0">Model &amp; API Diagnostics</h2>
+              <p class="panel-caption mb-0">Held-out benchmark and REST integration</p>
+            </div>
+            <ul class="nav segmented-tabs" role="tablist">
+              <li class="nav-item" role="presentation">
+                <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#modelMetricsPane" type="button" role="tab">
+                  Metrics
+                </button>
+              </li>
+              <li class="nav-item" role="presentation">
+                <button class="nav-link" data-bs-toggle="pill" data-bs-target="#apiDocsPane" type="button" role="tab">
+                  REST API
+                </button>
+              </li>
+            </ul>
+          </div>
+
+          <div class="panel-body flex-grow-1">
+            <div class="tab-content">
+              <div class="tab-pane fade show active" id="modelMetricsPane" role="tabpanel">
+                {% if stats.model_metadata.held_out_test_metrics %}
+                <div class="row g-2 mb-3">
+                  <div class="col-4">
+                    <div class="metric-tile">
+                      <div class="metric-tile-label">Accuracy</div>
+                      <div class="metric-tile-val tabular-nums">{{ stats.model_metadata.held_out_test_metrics.accuracy|floatformat:4 }}</div>
+                    </div>
+                  </div>
+                  <div class="col-4">
+                    <div class="metric-tile">
+                      <div class="metric-tile-label">Macro F1</div>
+                      <div class="metric-tile-val tabular-nums">{{ stats.model_metadata.held_out_test_metrics.macro_f1|floatformat:4 }}</div>
+                    </div>
+                  </div>
+                  <div class="col-4">
+                    <div class="metric-tile">
+                      <div class="metric-tile-label">Test Split</div>
+                      <div class="metric-tile-val tabular-nums">{{ stats.model_metadata.split_sizes.test }}</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="table-responsive mb-3">
+                  <table class="table table-sm table-borderless align-middle mb-0 diagnostics-table">
+                    <thead>
+                      <tr class="border-bottom">
+                        <th>Class</th>
+                        <th class="text-end">Precision</th>
+                        <th class="text-end">Recall</th>
+                        <th class="text-end">F1</th>
+                        <th class="text-end">Support</th>
+                      </tr>
+                    </thead>
+                    <tbody class="tabular-nums">
+                      {% for cls_name, cls_metrics in stats.model_metadata.held_out_test_metrics.per_class.items %}
+                      <tr class="border-bottom-subtle">
+                        <td class="fw-medium text-dark">{{ cls_name }}</td>
+                        <td class="text-end">{{ cls_metrics.precision|floatformat:3 }}</td>
+                        <td class="text-end">{{ cls_metrics.recall|floatformat:3 }}</td>
+                        <td class="text-end fw-semibold">{{ cls_metrics.f1_score|floatformat:3 }}</td>
+                        <td class="text-end text-secondary">{{ cls_metrics.support }}</td>
+                      </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div class="small text-secondary d-flex flex-wrap gap-3">
+                  <span>Architecture: <strong class="text-dark">Embedding + LSTM</strong></span>
+                  <span>Vocab: <strong class="text-dark tabular-nums">{{ stats.model_metadata.vocab_size }}</strong></span>
+                  <span>Seq Len: <strong class="text-dark tabular-nums">{{ stats.model_metadata.max_sequence_length }}</strong></span>
+                </div>
+                {% else %}
+                <p class="small text-secondary mb-0">
+                  Model metadata unavailable. Run <code>python ml/train_model.py</code> to generate evaluation metrics.
+                </p>
+                {% endif %}
+              </div>
+
+              <div class="tab-pane fade" id="apiDocsPane" role="tabpanel">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span class="small fw-semibold text-dark">Single Prediction Endpoint</span>
+                  <button type="button" id="copyApiBtn" class="btn btn-sample">
+                    <i class="bi bi-clipboard me-1"></i>Copy cURL
+                  </button>
+                </div>
+                <pre class="api-code-block mb-3" id="apiCurlSnippet"><code>curl -X POST http://127.0.0.1:8000/api/predict/ \
+  -H "Content-Type: application/json" \
+  -d '{"review_text": "Fast delivery and reliable support."}'</code></pre>
+                <div class="small text-secondary">
+                  <div class="mb-1"><code class="text-dark">POST /api/batch-predict/</code> — JSON list or CSV upload</div>
+                  <div class="mb-1"><code class="text-dark">GET /api/history/</code> — Filterable SQL records</div>
+                  <div><code class="text-dark">GET /api/stats/</code> — Aggregate counts &amp; confidence</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Visualization Grid -->
+    <section class="row g-4 mb-4">
+      <div class="col-12 col-lg-5">
+        <div class="surface-card h-100">
+          <div class="panel-header">
+            <h2 class="panel-title mb-0">Sentiment Distribution</h2>
+            <p class="panel-caption mb-0">Proportion of classified customer feedback in SQL</p>
+          </div>
+          <div class="panel-body d-flex align-items-center justify-content-center" style="height: 290px;">
+            <canvas id="sentimentPieChart"></canvas>
+          </div>
+        </div>
+      </div>
+      <div class="col-12 col-lg-7">
+        <div class="surface-card h-100">
+          <div class="panel-header">
+            <h2 class="panel-title mb-0">Confidence &amp; Volume Breakdown</h2>
+            <p class="panel-caption mb-0">Mean softmax confidence (%) compared with review count per class</p>
+          </div>
+          <div class="panel-body" style="height: 290px;">
+            <canvas id="confidenceBarChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Generative AI Intelligence Suite (6 Features) -->
+    <section class="surface-card mb-4" id="genaiSuiteCard">
+      <div class="panel-header d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+          <h2 class="panel-title mb-0">Generative AI Intelligence Suite</h2>
+          <p class="panel-caption mb-0">Automated summarization, root-cause diagnostics, policy-grounded replies, analytics chat, RAG, and action planning</p>
+        </div>
+        <ul class="nav segmented-tabs flex-wrap" id="genaiTabs" role="tablist">
+          <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="tab-summary-btn" data-bs-toggle="pill" data-bs-target="#genaiSummaryPane" type="button" role="tab">1. Summary</button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-root-btn" data-bs-toggle="pill" data-bs-target="#genaiRootPane" type="button" role="tab">2. Root Causes</button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-reply-btn" data-bs-toggle="pill" data-bs-target="#genaiReplyPane" type="button" role="tab">3. Reply Generator</button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-ask-btn" data-bs-toggle="pill" data-bs-target="#genaiAskPane" type="button" role="tab">4. Analytics Chat</button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-rag-btn" data-bs-toggle="pill" data-bs-target="#genaiRagPane" type="button" role="tab">5. Policy RAG</button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-recs-btn" data-bs-toggle="pill" data-bs-target="#genaiRecsPane" type="button" role="tab">6. Recommendations</button>
+          </li>
+        </ul>
+      </div>
+
+      <div class="panel-body">
+        <div class="tab-content">
+          <!-- 1. AI Review Summarization -->
+          <div class="tab-pane fade show active" id="genaiSummaryPane" role="tabpanel">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+              <div class="d-flex align-items-center gap-2">
+                <label for="summarySentimentSelect" class="small fw-semibold text-dark mb-0">Scope:</label>
+                <select id="summarySentimentSelect" class="form-select form-select-sm" style="width: 160px;">
+                  <option value="">All Sentiments</option>
+                  <option value="Positive">Positive Only</option>
+                  <option value="Neutral">Neutral Only</option>
+                  <option value="Negative">Negative Only</option>
+                </select>
+              </div>
+              <button type="button" id="runSummaryBtn" class="btn btn-slate-primary btn-sm px-3">
+                Generate Executive Summary
+              </button>
+            </div>
+            <div id="summaryOutput" class="genai-output-box">
+              <div class="text-secondary small">Click <strong>Generate Executive Summary</strong> to synthesize key insights, recurring themes, and representative customer quotes across stored SQL reviews.</div>
+            </div>
+          </div>
+
+          <!-- 2. AI Root Cause Analysis -->
+          <div class="tab-pane fade" id="genaiRootPane" role="tabpanel">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+              <div class="small text-secondary">Clusters negative feedback into operational drivers with severity scoring and sample complaints.</div>
+              <button type="button" id="runRootCausesBtn" class="btn btn-slate-primary btn-sm px-3">
+                Analyze Negative Drivers
+              </button>
+            </div>
+            <div id="rootCausesOutput" class="genai-output-box">
+              <div class="text-secondary small">Click <strong>Analyze Negative Drivers</strong> to identify the recurring causes behind negative reviews.</div>
+            </div>
+          </div>
+
+          <!-- 3. AI Response Generator -->
+          <div class="tab-pane fade" id="genaiReplyPane" role="tabpanel">
+            <form id="replyGeneratorForm">
+              <div class="row g-3 mb-3">
+                <div class="col-12 col-lg-8">
+                  <label for="replyReviewInput" class="form-label small fw-semibold text-dark">Customer Review or Complaint</label>
+                  <textarea id="replyReviewInput" class="form-control enterprise-textarea" rows="3" placeholder="Paste a customer review—or click the reply icon on any row in the Analysis History table below..."></textarea>
+                </div>
+                <div class="col-12 col-lg-4 d-flex flex-column justify-content-between gap-2">
+                  <div>
+                    <label for="replySentimentSelect" class="form-label small fw-semibold text-dark">Sentiment</label>
+                    <select id="replySentimentSelect" class="form-select form-select-sm mb-2">
+                      <option value="">Auto-Detect</option>
+                      <option value="Negative">Negative</option>
+                      <option value="Neutral">Neutral</option>
+                      <option value="Positive">Positive</option>
+                    </select>
+                    <label for="replyToneSelect" class="form-label small fw-semibold text-dark">Response Tone</label>
+                    <select id="replyToneSelect" class="form-select form-select-sm">
+                      <option value="empathetic">Empathetic &amp; Apologetic</option>
+                      <option value="concise">Concise &amp; Direct</option>
+                      <option value="executive">Executive Escalation</option>
+                    </select>
+                  </div>
+                  <button type="submit" id="generateReplyBtn" class="btn btn-slate-primary btn-sm w-100">
+                    Draft Policy-Grounded Reply
+                  </button>
+                </div>
+              </div>
+            </form>
+            <div id="replyOutput" class="genai-output-box d-none"></div>
+          </div>
+
+          <!-- 4. Conversational Analytics Assistant -->
+          <div class="tab-pane fade" id="genaiAskPane" role="tabpanel">
+            <form id="analyticsAskForm" class="d-flex flex-wrap gap-2 mb-2">
+              <input type="text" id="analyticsQuestionInput" class="form-control form-control-sm flex-grow-1" placeholder="Ask about your customer feedback data (e.g., What are the main complaints? Compare CSV vs Web reviews)...">
+              <button type="submit" class="btn btn-slate-primary btn-sm px-3">Ask Assistant</button>
+            </form>
+            <div class="d-flex flex-wrap gap-1_5 mb-3">
+              <span class="small text-secondary align-self-center me-1">Try:</span>
+              <button type="button" class="btn btn-sample ask-sample-btn" data-q="What are our top negative complaints and root causes?">Top complaints</button>
+              <button type="button" class="btn btn-sample ask-sample-btn" data-q="How many reviews came from CSV uploads vs Web?">CSV vs Web breakdown</button>
+              <button type="button" class="btn btn-sample ask-sample-btn" data-q="How confident and accurate is the sentiment model?">Model confidence &amp; F1</button>
+            </div>
+            <div id="analyticsAskOutput" class="genai-output-box">
+              <div class="text-secondary small">Ask any question in natural language to query live SQL sentiment metrics and matching reviews.</div>
+            </div>
+          </div>
+
+          <!-- 5. RAG-Based Knowledge Assistant -->
+          <div class="tab-pane fade" id="genaiRagPane" role="tabpanel">
+            <form id="ragAskForm" class="d-flex flex-wrap gap-2 mb-2">
+              <input type="text" id="ragQuestionInput" class="form-control form-control-sm flex-grow-1" placeholder="Ask a policy or support SLA question (e.g., What is the refund timeline for damaged items?)...">
+              <button type="submit" class="btn btn-slate-primary btn-sm px-3">Search Policy RAG</button>
+            </form>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+              <div class="d-flex flex-wrap gap-1_5">
+                <span class="small text-secondary align-self-center me-1">Try:</span>
+                <button type="button" class="btn btn-sample rag-sample-btn" data-q="What is our policy for damaged or defective items on arrival?">Defective item policy</button>
+                <button type="button" class="btn btn-sample rag-sample-btn" data-q="How long do refunds take to process?">Refund timeline</button>
+                <button type="button" class="btn btn-sample rag-sample-btn" data-q="What is the workaround for mobile app export crashes?">App crash workaround</button>
+              </div>
+              <button class="btn btn-outline-slate btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#manageKnowledgeCollapse">
+                Manage Policy Docs ({{ knowledge_docs|length }})
+              </button>
+            </div>
+
+            <div class="collapse mb-3" id="manageKnowledgeCollapse">
+              <div class="p-3 border rounded bg-light-subtle">
+                <div class="small fw-semibold text-dark mb-2">Indexed Knowledge Documents</div>
+                <div class="d-flex flex-wrap gap-1_5 mb-3" id="knowledgeDocBadges">
+                  {% for doc in knowledge_docs %}
+                  <span class="batch-tag">{{ doc.title }} · {{ doc.category }}</span>
+                  {% endfor %}
+                </div>
+                <form id="addKnowledgeForm" class="row g-2">
+                  <div class="col-12 col-md-5">
+                    <input type="text" id="newDocTitle" class="form-control form-control-sm" placeholder="Policy Title (e.g., Enterprise SLA Addendum)" required>
+                  </div>
+                  <div class="col-12 col-md-3">
+                    <input type="text" id="newDocCategory" class="form-control form-control-sm" placeholder="Category (e.g., SLA)" value="Policy">
+                  </div>
+                  <div class="col-12 col-md-4 text-md-end">
+                    <button type="submit" class="btn btn-slate-primary btn-sm w-100">Index New Document</button>
+                  </div>
+                  <div class="col-12">
+                    <textarea id="newDocContent" class="form-control enterprise-textarea" rows="2" placeholder="Paste policy text or SLA rules to index for RAG retrieval..." required></textarea>
+                  </div>
+                </form>
+              </div>
+            </div>
+
+            <div id="ragOutput" class="genai-output-box">
+              <div class="text-secondary small">Queries company policy documents via TF-IDF + cosine similarity retrieval and returns cited excerpts.</div>
+            </div>
+          </div>
+
+          <!-- 6. AI Improvement Recommendations -->
+          <div class="tab-pane fade" id="genaiRecsPane" role="tabpanel">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+              <div class="small text-secondary">Prioritizes concrete operational actions based on live sentiment trends and negative root causes.</div>
+              <button type="button" id="runRecsBtn" class="btn btn-slate-primary btn-sm px-3">
+                Generate Action Plan
+              </button>
+            </div>
+            <div id="recsOutput" class="genai-output-box">
+              <div class="text-secondary small">Click <strong>Generate Action Plan</strong> to produce prioritized P1/P2/P3 business improvement recommendations.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Historical Records Table -->
+    <section class="surface-card overflow-hidden">
+      <div class="panel-header d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+          <h2 class="panel-title mb-0">Analysis History</h2>
+          <p class="panel-caption mb-0">Persisted feedback records and classification probabilities</p>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <div class="segmented-filter" role="group" id="historyFilterGroup">
+            <button type="button" class="filter-btn active" data-sentiment="">All</button>
+            <button type="button" class="filter-btn" data-sentiment="Positive">Positive</button>
+            <button type="button" class="filter-btn" data-sentiment="Neutral">Neutral</button>
+            <button type="button" class="filter-btn" data-sentiment="Negative">Negative</button>
+          </div>
+          <div class="search-input-wrap">
+            <i class="bi bi-search search-icon"></i>
+            <input type="search" id="historySearch" class="form-control form-control-sm ps-4" placeholder="Filter reviews or batch...">
+          </div>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table enterprise-table align-middle mb-0">
+          <thead>
+            <tr>
+              <th style="width: 42%;">Customer Feedback</th>
+              <th>Classification</th>
+              <th style="width: 15%;">Confidence</th>
+              <th>Probabilities (+ / ~ / -)</th>
+              <th>Source</th>
+              <th>Timestamp</th>
+              <th class="text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody id="historyTableBody">
+            {% for row in records %}
+            <tr data-record-id="{{ row.id }}">
+              <td>
+                <div class="review-cell">{{ row.review_text }}</div>
+                {% if row.batch_name %}
+                <span class="batch-tag mt-1">{{ row.batch_name }}</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if row.sentiment == 'Positive' %}
+                  <span class="status-pill status-positive"><span class="pill-dot"></span>Positive</span>
+                {% elif row.sentiment == 'Neutral' %}
+                  <span class="status-pill status-neutral"><span class="pill-dot"></span>Neutral</span>
+                {% else %}
+                  <span class="status-pill status-negative"><span class="pill-dot"></span>Negative</span>
+                {% endif %}
+              </td>
+              <td>
+                <div class="d-flex align-items-center gap-2">
+                  <div class="kpi-bar-track flex-grow-1" style="min-width: 56px;">
+                    <div class="kpi-bar-fill bg-slate-bar" style="width: {{ row.confidence_pct }}%"></div>
+                  </div>
+                  <span class="fw-semibold tabular-nums small">{{ row.confidence_pct }}%</span>
+                </div>
+              </td>
+              <td class="small text-secondary tabular-nums">
+                {{ row.prob_positive|floatformat:2 }} / {{ row.prob_neutral|floatformat:2 }} / {{ row.prob_negative|floatformat:2 }}
+              </td>
+              <td><span class="source-tag">{{ row.source|upper }}</span></td>
+              <td class="small text-secondary tabular-nums">{{ row.created_at|date:"Y-m-d H:i" }}</td>
+              <td class="text-end text-nowrap">
+                <button class="btn-icon-action draft-reply-btn me-1" data-id="{{ row.id }}" data-text="{{ row.review_text }}" data-sentiment="{{ row.sentiment }}" title="Draft AI reply" aria-label="Draft AI reply">
+                  <i class="bi bi-reply"></i>
+                </button>
+                <button class="btn-icon-delete delete-record-btn" data-id="{{ row.id }}" title="Remove record" aria-label="Remove record">
+                  <i class="bi bi-trash3"></i>
+                </button>
+              </td>
+            </tr>
+            {% empty %}
+            <tr id="emptyHistoryRow">
+              <td colspan="7" class="text-center text-secondary py-5">
+                No feedback analyses stored yet. Classify a review or upload a CSV file above to begin.
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Subtle Action Toast -->
+  <div class="toast-container position-fixed bottom-0 end-0 p-3">
+    <div id="actionToast" class="toast align-items-center text-bg-dark border-0" role="status" aria-live="polite">
+      <div class="d-flex">
+        <div class="toast-body small" id="actionToastBody">Done</div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+      </div>
+    </div>
+  </div>
+
+  {{ stats|json_script:"initial-stats-data" }}
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="{% static 'js/dashboard.js' %}"></script>
+</body>
+</html>

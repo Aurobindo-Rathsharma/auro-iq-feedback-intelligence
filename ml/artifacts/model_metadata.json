@@ -1,0 +1,71 @@
+{
+  "model_name": "customer_sentiment_lstm",
+  "architecture": "Embedding + SpatialDropout1D + LSTM + Dense(Softmax)",
+  "trained_at_utc": "2026-12-04T18:09:00.368111+00:00",
+  "tensorflow_version": "2.19.1",
+  "dataset_total_rows": 1800,
+  "split_sizes": {
+    "train": 1260,
+    "validation": 270,
+    "test": 270
+  },
+  "vocab_size": 334,
+  "max_sequence_length": 48,
+  "embedding_dim": 64,
+  "lstm_units": 64,
+  "label_names": [
+    "Negative",
+    "Neutral",
+    "Positive"
+  ],
+  "index_to_label": {
+    "0": "Negative",
+    "1": "Neutral",
+    "2": "Positive"
+  },
+  "epochs_trained": 5,
+  "final_train_accuracy": 1.0,
+  "final_val_accuracy": 0.9925925731658936,
+  "held_out_test_metrics": {
+    "accuracy": 0.9963,
+    "macro_f1": 0.9963,
+    "weighted_f1": 0.9963,
+    "per_class": {
+      "Negative": {
+        "precision": 0.989,
+        "recall": 1.0,
+        "f1_score": 0.9945,
+        "support": 90
+      },
+      "Neutral": {
+        "precision": 1.0,
+        "recall": 0.9889,
+        "f1_score": 0.9944,
+        "support": 90
+      },
+      "Positive": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0,
+        "support": 90
+      }
+    },
+    "confusion_matrix": [
+      [
+        90,
+        0,
+        0
+      ],
+      [
+        1,
+        89,
+        0
+      ],
+      [
+        0,
+        0,
+        90
+      ]
+    ]
+  }
+}

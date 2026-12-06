@@ -1,0 +1,6 @@
+django>=5.1,<6.0
+djangorestframework>=3.15,<4.0
+tensorflow>=2.18,<2.20
+pandas>=2.2,<3.0
+numpy>=1.26,<2.2
+scikit-learn>=1.5,<1.8
